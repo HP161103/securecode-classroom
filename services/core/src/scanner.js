@@ -1,59 +1,48 @@
-// Each rule checks one line of code and reports a finding if it matches.
-const RULES = [
-  {
-    type: "sql-injection",
-    severity: "high",
-    test: (l) => /\b(query|execute)\s*\(.*(\+|\$\{)/i.test(l) && /\b(select|insert|update|delete)\b/i.test(l),
-    fix: "Use parameterized queries: db.query('... WHERE name = ?', [name]).",
-  },
-  {
-    type: "hardcoded-secret",
-    severity: "high",
-    test: (l) => /(password|passwd|secret|api[_-]?key|token)\s*[:=]\s*['"][^'"]{4,}['"]/i.test(l),
-    fix: "Move secrets to environment variables or a secrets manager.",
-  },
-  {
-    type: "xss",
-    severity: "medium",
-    test: (l) => /\.innerHTML\s*=|document\.write\s*\(/.test(l),
-    fix: "Use textContent, or sanitize input before inserting it into the page.",
-  },
-  {
-    type: "command-injection",
-    severity: "high",
-    test: (l) => /\b(exec|execSync)\s*\(.*(\+|\$\{)/.test(l),
-    fix: "Avoid building shell commands from input. Use execFile with an argument array.",
-  },
-  {
-    type: "eval-usage",
-    severity: "high",
-    test: (l) => /\beval\s*\(|new Function\s*\(/.test(l),
-    fix: "Do not execute strings as code. Parse data with JSON.parse instead.",
-  },
-  {
-    type: "weak-hash",
-    severity: "medium",
-    test: (l) => /createHash\s*\(\s*['"](md5|sha1)['"]/i.test(l),
-    fix: "Use a strong algorithm: bcrypt for passwords, SHA-256 or better for other hashing.",
-  },
-];
+// Uses the provided SAST scanner (vendor/sast) and converts its results into
+// our finding shape: { type, line, snippet, severity, fix }.
+// Note: the provided scanner is an ES module; require() of it works on Node 22.12+.
+const { scanCode } = require("../../../vendor/sast/backend/scanner.js");
+
+// "SQL_INJECTION" -> "sql-injection"
+const toType = (id) => String(id).toLowerCase().replace(/_/g, "-");
+
+function toOurFinding(v) {
+  return {
+    type: toType(v.id),
+    line: v.line,
+    snippet: String(v.evidence || "").trim(),
+    severity: String(v.severity || "medium").toLowerCase(),
+    fix: v.message || v.description || "",
+  };
+}
+
+// Extra rules for things the provided scanner does not cover.
+const EXTRA_RULES = [];
 
 function scan(code) {
-  const findings = [];
+  const findings = scanCode(code).map(toOurFinding);
+
+  // Skip lines the provided scanner already flagged, so nothing is reported twice.
+  const flaggedLines = new Set(findings.map((f) => f.line));
+
   code.split("\n").forEach((text, i) => {
-    for (const rule of RULES) {
+    const line = i + 1;
+    if (flaggedLines.has(line)) return;
+    for (const rule of EXTRA_RULES) {
       if (rule.test(text)) {
         findings.push({
           type: rule.type,
-          line: i + 1,
+          line,
           snippet: text.trim(),
           severity: rule.severity,
           fix: rule.fix,
         });
+        flaggedLines.add(line);
       }
     }
   });
-  return findings;
+
+  return findings.sort((a, b) => a.line - b.line);
 }
 
-module.exports = { scan, RULES };
+module.exports = { scan, EXTRA_RULES };
