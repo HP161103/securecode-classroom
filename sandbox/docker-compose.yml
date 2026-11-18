@@ -1,0 +1,13 @@
+services:
+  target:
+    build: ./target
+    ports:
+      - "4000:4000"
+      - "3000:3000"
+  pentester:
+    build:
+      context: ../vendor/pentest/backend
+      dockerfile: ../../../sandbox/pentester/Dockerfile
+    network_mode: "service:target"
+    depends_on:
+      - target
