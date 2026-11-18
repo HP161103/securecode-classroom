@@ -8,6 +8,12 @@ services:
     build:
       context: ../vendor/pentest/backend
       dockerfile: ../../../sandbox/pentester/Dockerfile
+      additional_contexts:
+        runner: ./pentester
     network_mode: "service:target"
     depends_on:
       - target
+    environment:
+      OUT_FILE: /out/report.json
+    volumes:
+      - ./out:/out
