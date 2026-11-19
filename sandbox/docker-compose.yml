@@ -4,6 +4,8 @@ services:
     ports:
       - "4000:4000"
       - "3000:3000"
+    environment:
+      CODE_URL: ${CODE_URL:-}
   pentester:
     build:
       context: ../vendor/pentest/backend
@@ -17,3 +19,4 @@ services:
       OUT_FILE: /out/report.json
     volumes:
       - ./out:/out
+    
