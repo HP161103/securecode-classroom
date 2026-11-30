@@ -153,3 +153,30 @@ output "lab_task_definition" { value = aws_ecs_task_definition.lab.family }
 output "lab_subnet_id" { value = aws_subnet.sandbox_private.id }
 output "lab_security_group_id" { value = aws_security_group.lab_task.id }
 output "lab_ecr_urls" { value = { for k, r in aws_ecr_repository.lab : k => r.repository_url } }
+
+# --- lab-start Lambda ---
+data "archive_file" "lab_start" {
+  type        = "zip"
+  source_dir  = "${path.module}/../../services/lab-start"
+  output_path = "${path.module}/build/lab-start.zip"
+}
+
+resource "aws_lambda_function" "lab_start" {
+  function_name    = "securecode-lab-start"
+  role             = data.aws_iam_role.lab.arn
+  runtime          = "nodejs22.x"
+  handler          = "index.handler"
+  timeout          = 15
+  filename         = data.archive_file.lab_start.output_path
+  source_code_hash = data.archive_file.lab_start.output_base64sha256
+  environment {
+    variables = {
+      SUBMISSIONS_TABLE = aws_dynamodb_table.submissions.name
+      DATA_BUCKET       = local.data_bucket
+      CLUSTER_NAME      = aws_ecs_cluster.lab.name
+      TASK_DEFINITION   = aws_ecs_task_definition.lab.family
+      SUBNET_ID         = aws_subnet.sandbox_private.id
+      SECURITY_GROUP_ID = aws_security_group.lab_task.id
+    }
+  }
+}
