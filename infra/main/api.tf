@@ -37,7 +37,11 @@ resource "aws_apigatewayv2_api" "http" {
   name          = "securecode-api"
   protocol_type = "HTTP"
   cors_configuration {
-    allow_origins = ["*"] # tighten to the website URL later
+    allow_origins = [
+      "http://${aws_s3_bucket_website_configuration.site.website_endpoint}", # our website
+      "http://localhost:5500",                                               # local testing (VS Code Live Server)
+      "http://127.0.0.1:5500",
+    ]
     allow_methods = ["GET", "POST", "OPTIONS"]
     allow_headers = ["authorization", "content-type"]
   }
