@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Submit code · SecureCode Classroom</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Submit your code</h1>
+    <p class="lead">Paste your JavaScript or choose a file. You get findings with line numbers and fixes in a few seconds.</p>
+
+    <form id="submit-form" class="card" novalidate>
+      <label for="assignment">Assignment</label>
+      <input id="assignment" name="assignment" type="text" value="a1" maxlength="50" list="assignments" autocomplete="off">
+      <datalist id="assignments"><option value="a1"><option value="a2"><option value="a3"></datalist>
+      <p class="hint">Letters, numbers, - and _ only.</p>
+
+      <label for="code">Code</label>
+      <textarea id="code" name="code" spellcheck="false" placeholder="Paste your code here"></textarea>
+      <p class="hint">Up to 100,000 characters.</p>
+
+      <div class="actions">
+        <button id="scan-button" type="submit">Scan my code</button>
+        <label for="file" class="button secondary" style="margin:0">Choose a file</label>
+        <input id="file" type="file" accept=".js,.mjs,.cjs,.txt" hidden>
+      </div>
+      <p id="message" class="message" role="alert"></p>
+    </form>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      if (!SC.requireLogin()) return;
+      SC.renderNav("submit");
+
+      const form = document.getElementById("submit-form");
+      const message = document.getElementById("message");
+      const button = document.getElementById("scan-button");
+      const fileInput = document.getElementById("file");
+
+      fileInput.addEventListener("change", () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => { form.code.value = String(reader.result); };
+        reader.readAsText(file);
+      });
+
+      const showError = (text) => { message.className = "message error"; message.textContent = text; };
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const assignmentId = form.assignment.value.trim();
+        const code = form.code.value;
+        if (!/^[A-Za-z0-9_-]{1,50}$/.test(assignmentId)) { showError("Enter an assignment name using letters, numbers, - or _."); return; }
+        if (!code.trim()) { showError("Paste some code to scan first."); return; }
+        if (code.length > 100000) { showError("That code is too long. The limit is 100,000 characters."); return; }
+
+        button.disabled = true;
+        button.textContent = "Scanning…";
+        message.className = "message";
+        message.textContent = "";
+
+        const { status, data } = await SC.request("/submissions", { method: "POST", body: { assignmentId, code } });
+        if (SC.handleExpired(status)) return;
+        if (status === 200 && data.submissionId) {
+          location.href = "results.html?id=" + encodeURIComponent(data.submissionId);
+          return;
+        }
+        showError(data.error || "Something went wrong. Try again.");
+        button.disabled = false;
+        button.textContent = "Scan my code";
+      });
+    })();
+  </script>
+</body>
+</html>

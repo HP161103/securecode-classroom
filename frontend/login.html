@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · SecureCode Classroom</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <div class="card login-card">
+      <h1>SecureCode Classroom</h1>
+      <p class="lead">Log in to scan your code and see your bugs get exploited.</p>
+
+      <form id="login-form" novalidate>
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" autocomplete="username" required>
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+        <div class="actions">
+          <button id="login-button" type="submit">Log in</button>
+        </div>
+        <p id="message" class="message" role="alert"></p>
+      </form>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      const form = document.getElementById("login-form");
+      const message = document.getElementById("message");
+      const button = document.getElementById("login-button");
+
+      if (SC.getToken()) { location.replace("submit.html"); return; }
+
+      if (new URLSearchParams(location.search).get("expired")) {
+        message.className = "message info";
+        message.textContent = "Your session ended. Please log in again.";
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const username = form.username.value.trim();
+        const password = form.password.value;
+        if (!username || !password) {
+          message.className = "message error";
+          message.textContent = "Enter your username and password.";
+          return;
+        }
+        button.disabled = true;
+        message.className = "message";
+        message.textContent = "";
+
+        const { status, data } = await SC.request("/auth/login", { method: "POST", body: { username, password } });
+        if (status === 200 && data.token) {
+          SC.setToken(data.token);
+          location.href = "submit.html";
+          return;
+        }
+        message.className = "message error";
+        message.textContent = status === 401
+          ? "That username or password is not right."
+          : (data.error || "Something went wrong. Try again.");
+        button.disabled = false;
+      });
+    })();
+  </script>
+</body>
+</html>
