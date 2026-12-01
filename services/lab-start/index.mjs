@@ -37,6 +37,9 @@ export const handler = async (event) => {
     const id = event.pathParameters?.id;
     if (!user.username) return reply(401, { error: 'Unauthorized' });
     if (!id) return reply(400, { error: 'Missing submission id' });
+    if (process.env.LAB_ENABLED !== 'true') {
+      return reply(503, { error: 'Exploit Lab is turned off right now' });
+    }
 
     // 1. The submission must exist and belong to this student
     const { Item: sub } = await db.send(new GetCommand({
