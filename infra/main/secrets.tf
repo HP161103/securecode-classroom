@@ -6,7 +6,7 @@ resource "random_password" "jwt" {
 
 resource "aws_secretsmanager_secret" "jwt" {
   name                    = "securecode/jwt-secret"
-  recovery_window_in_days = 0   # lets us delete and recreate it quickly in the lab
+  recovery_window_in_days = 0 # lets us delete and recreate it quickly in the lab
 }
 
 resource "aws_secretsmanager_secret_version" "jwt" {

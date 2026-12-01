@@ -3,7 +3,7 @@ resource "aws_s3_bucket_public_access_block" "site" {
   bucket                  = local.site_bucket
   block_public_acls       = true
   ignore_public_acls      = true
-  block_public_policy     = false   # allow the public-read policy below
+  block_public_policy     = false # allow the public-read policy below
   restrict_public_buckets = false
 }
 

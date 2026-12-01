@@ -37,7 +37,7 @@ resource "aws_apigatewayv2_api" "http" {
   name          = "securecode-api"
   protocol_type = "HTTP"
   cors_configuration {
-    allow_origins = ["*"]   # tighten to the website URL later
+    allow_origins = ["*"] # tighten to the website URL later
     allow_methods = ["GET", "POST", "OPTIONS"]
     allow_headers = ["authorization", "content-type"]
   }
@@ -50,8 +50,8 @@ resource "aws_apigatewayv2_stage" "default" {
 
   # Throttling for the whole API
   default_route_settings {
-    throttling_rate_limit  = 20   # requests per second
-    throttling_burst_limit = 50   # short spikes
+    throttling_rate_limit  = 20 # requests per second
+    throttling_burst_limit = 50 # short spikes
   }
 
   # Lower limit for the stats route: uncomment when Sasha's stats route exists
@@ -71,7 +71,7 @@ resource "aws_apigatewayv2_authorizer" "jwt" {
   identity_sources                  = ["$request.header.Authorization"]
   authorizer_payload_format_version = "2.0"
   enable_simple_responses           = true
-  authorizer_result_ttl_in_seconds  = 300   # cache results for 5 minutes
+  authorizer_result_ttl_in_seconds  = 300 # cache results for 5 minutes
 }
 
 resource "aws_lambda_permission" "authorizer" {
@@ -88,10 +88,10 @@ resource "aws_lambda_permission" "authorizer" {
 locals {
   routes = {
     "GET /health" = { fn = aws_lambda_function.health, auth = false }
-    "GET /me"     = { fn = aws_lambda_function.health, auth = true }   # test route for the authorizer
+    "GET /me"     = { fn = aws_lambda_function.health, auth = true } # test route for the authorizer
 
     # Sasha:
-    "POST /auth/login"               = { fn = aws_lambda_function.login,     auth = false }
+    "POST /auth/login" = { fn = aws_lambda_function.login, auth = false }
     # "POST /submissions"              = { fn = aws_lambda_function.submit,    auth = true }
     # "GET /submissions/{id}"          = { fn = aws_lambda_function.read,      auth = true }
     # "GET /students/me/submissions"   = { fn = aws_lambda_function.read,      auth = true }
