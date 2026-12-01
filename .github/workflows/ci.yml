@@ -1,0 +1,60 @@
+# Runs automatic checks on every pull request and every push to main.
+# It only checks code; it never deploys (Learner Lab credentials expire each session).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  terraform:
+    name: Terraform checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.0"
+
+      - name: Check formatting
+        working-directory: infra
+        run: terraform fmt -recursive -check
+
+      - name: Use a local backend for validation only
+        working-directory: infra/main
+        # Our real backend gets its bucket from infra/init.sh; CI has no bucket,
+        # so this temporary override file swaps in a local backend just for checking.
+        run: printf 'terraform {\n  backend "local" {}\n}\n' > ci_override.tf
+
+      - name: Init (no state bucket, no AWS login needed)
+        working-directory: infra/main
+        run: terraform init -backend=false
+
+      - name: Validate
+        working-directory: infra/main
+        run: terraform validate
+
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"   # same Node version as our Lambdas
+
+      - name: Scanner comparison tests
+        working-directory: services/core
+        run: npm test
+
+      - name: Install AWS SDK for the login tests
+        working-directory: services/login
+        # Lambda provides the AWS SDK built in; CI doesn't, so install it just for testing
+        run: npm install --no-save @aws-sdk/client-dynamodb @aws-sdk/lib-dynamodb @aws-sdk/client-secrets-manager
+
+      - name: Login tests
+        working-directory: services/login
+        run: npm test

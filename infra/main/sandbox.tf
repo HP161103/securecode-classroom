@@ -89,9 +89,9 @@ resource "aws_vpc_endpoint" "interface" {
 
 # --- Image repositories ---
 resource "aws_ecr_repository" "lab" {
-  for_each             = toset(["target", "pentester"])
-  name                 = "securecode-lab-${each.key}"
-  force_delete         = true # lets terraform destroy remove it with images inside
+  for_each     = toset(["target", "pentester"])
+  name         = "securecode-lab-${each.key}"
+  force_delete = true # lets terraform destroy remove it with images inside
   image_scanning_configuration { scan_on_push = true }
 }
 

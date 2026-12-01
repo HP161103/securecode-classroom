@@ -26,7 +26,7 @@ locals {
   monitored_functions = {
     health     = aws_lambda_function.health.function_name
     authorizer = aws_lambda_function.authorizer.function_name
-    login    = aws_lambda_function.login.function_name
+    login      = aws_lambda_function.login.function_name
   }
 }
 
@@ -43,9 +43,9 @@ resource "aws_cloudwatch_metric_alarm" "lambda_errors" {
   evaluation_periods  = 1
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
-  treat_missing_data  = "notBreaching"   # no traffic is not a problem
+  treat_missing_data  = "notBreaching" # no traffic is not a problem
   alarm_actions       = [aws_sns_topic.alerts.arn]
-  ok_actions          = [aws_sns_topic.alerts.arn]   # also email when it recovers
+  ok_actions          = [aws_sns_topic.alerts.arn] # also email when it recovers
 }
 
 # Alarm if requests get throttled (the Learner Lab allows only 10 Lambdas at once)
@@ -111,16 +111,16 @@ resource "aws_cloudwatch_dashboard" "main" {
       {
         type = "metric", x = 0, y = 6, width = 12, height = 6
         properties = {
-          title  = "Lambda invocations"
-          region = "us-east-1", stat = "Sum", period = 300
+          title   = "Lambda invocations"
+          region  = "us-east-1", stat = "Sum", period = 300
           metrics = [for fn in values(local.monitored_functions) : ["AWS/Lambda", "Invocations", "FunctionName", fn]]
         }
       },
       {
         type = "metric", x = 12, y = 6, width = 12, height = 6
         properties = {
-          title  = "Lambda errors"
-          region = "us-east-1", stat = "Sum", period = 300
+          title   = "Lambda errors"
+          region  = "us-east-1", stat = "Sum", period = 300
           metrics = [for fn in values(local.monitored_functions) : ["AWS/Lambda", "Errors", "FunctionName", fn]]
         }
       }
