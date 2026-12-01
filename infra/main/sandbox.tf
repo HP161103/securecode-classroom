@@ -180,3 +180,52 @@ resource "aws_lambda_function" "lab_start" {
     }
   }
 }
+
+# --- lab-result Lambda, triggered when a lab task stops ---
+data "archive_file" "lab_result" {
+  type        = "zip"
+  source_dir  = "${path.module}/../../services/lab-result"
+  output_path = "${path.module}/build/lab-result.zip"
+}
+
+resource "aws_lambda_function" "lab_result" {
+  function_name    = "securecode-lab-result"
+  role             = data.aws_iam_role.lab.arn
+  runtime          = "nodejs22.x"
+  handler          = "index.handler"
+  timeout          = 10
+  filename         = data.archive_file.lab_result.output_path
+  source_code_hash = data.archive_file.lab_result.output_base64sha256
+  environment {
+    variables = {
+      SUBMISSIONS_TABLE = aws_dynamodb_table.submissions.name
+      DATA_BUCKET       = local.data_bucket
+    }
+  }
+}
+
+resource "aws_cloudwatch_event_rule" "lab_stopped" {
+  name        = "securecode-lab-stopped"
+  description = "A lab task in the securecode-lab cluster stopped"
+  event_pattern = jsonencode({
+    source        = ["aws.ecs"]
+    "detail-type" = ["ECS Task State Change"]
+    detail = {
+      clusterArn = [aws_ecs_cluster.lab.arn]
+      lastStatus = ["STOPPED"]
+    }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "lab_stopped" {
+  rule = aws_cloudwatch_event_rule.lab_stopped.name
+  arn  = aws_lambda_function.lab_result.arn
+}
+
+resource "aws_lambda_permission" "lab_result_events" {
+  statement_id  = "AllowEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.lab_result.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.lab_stopped.arn
+}
