@@ -163,7 +163,7 @@
         }
         labMessage = status === 429
           ? "The lab is busy right now. Try again in a minute."
-          : (data.error || "Could not start the exploit lab. Try again.");
+          : status === 503 ? (data.error || "The Exploit Lab is turned off right now.") : (data.error || "Could not start the exploit lab. Try again.");
         renderLab(submission);
       }
 
