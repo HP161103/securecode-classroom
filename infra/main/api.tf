@@ -97,7 +97,7 @@ locals {
     # "GET /students/me/submissions"   = { fn = aws_lambda_function.read,      auth = true }
     # "GET /assignments/{id}/stats"    = { fn = aws_lambda_function.stats,     auth = true }
     # Christina:
-    # "POST /submissions/{id}/exploit" = { fn = aws_lambda_function.lab_start, auth = true }
+    "POST /submissions/{id}/exploit" = { fn = aws_lambda_function.lab_start, auth = true }
   }
 }
 

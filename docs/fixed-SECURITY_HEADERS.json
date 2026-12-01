@@ -1,0 +1,1 @@
+{"success":true,"targetUrl":"http://localhost:4000/api/data","scannedAt":"2026-11-17T20:47:18.386Z","result":{"id":"SECURITY_HEADERS","name":"Security Headers","status":"PASS","severity":"MEDIUM","findings":[],"details":"All recommended security headers are properly configured."}}

@@ -1,0 +1,22 @@
+services:
+  target:
+    build: ./target
+    ports:
+      - "4000:4000"
+      - "3000:3000"
+    environment:
+      CODE_URL: ${CODE_URL:-}
+  pentester:
+    build:
+      context: ../vendor/pentest/backend
+      dockerfile: ../../../sandbox/pentester/Dockerfile
+      additional_contexts:
+        runner: ./pentester
+    network_mode: "service:target"
+    depends_on:
+      - target
+    environment:
+      OUT_FILE: /out/report.json
+    volumes:
+      - ./out:/out
+    
