@@ -22,6 +22,12 @@ jobs:
         working-directory: infra
         run: terraform fmt -recursive -check
 
+      - name: Use a local backend for validation only
+        working-directory: infra/main
+        # Our real backend gets its bucket from infra/init.sh; CI has no bucket,
+        # so this temporary override file swaps in a local backend just for checking.
+        run: printf 'terraform {\n  backend "local" {}\n}\n' > ci_override.tf
+
       - name: Init (no state bucket, no AWS login needed)
         working-directory: infra/main
         run: terraform init -backend=false
