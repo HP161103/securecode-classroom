@@ -91,7 +91,7 @@ locals {
     "GET /me"     = { fn = aws_lambda_function.health, auth = true }   # test route for the authorizer
 
     # Sasha:
-    "POST /auth/login"               = { fn = aws_lambda_function.login,     auth = false }
+    # "POST /auth/login"               = { fn = aws_lambda_function.login,     auth = false }
     # "POST /submissions"              = { fn = aws_lambda_function.submit,    auth = true }
     # "GET /submissions/{id}"          = { fn = aws_lambda_function.read,      auth = true }
     # "GET /students/me/submissions"   = { fn = aws_lambda_function.read,      auth = true }
