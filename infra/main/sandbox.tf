@@ -1,5 +1,11 @@
 # Exploit Lab sandbox: private network, endpoints, image repos, cluster, task
 
+variable "exploit_lab_enabled" {
+  description = "Turns on the paid VPC endpoints the Exploit Lab needs"
+  type        = bool
+  default     = false
+}
+
 # --- Network: VPC with one private subnet and no internet route ---
 resource "aws_vpc" "sandbox" {
   cidr_block           = "10.20.0.0/16"
@@ -77,7 +83,7 @@ resource "aws_vpc_endpoint" "s3" {
 
 # ECR (pull the images) and CloudWatch Logs (write logs)
 resource "aws_vpc_endpoint" "interface" {
-  for_each            = toset(["ecr.api", "ecr.dkr", "logs"])
+  for_each            = var.exploit_lab_enabled ? toset(["ecr.api", "ecr.dkr", "logs"]) : toset([])
   vpc_id              = aws_vpc.sandbox.id
   service_name        = "com.amazonaws.us-east-1.${each.key}"
   vpc_endpoint_type   = "Interface"
@@ -171,6 +177,7 @@ resource "aws_lambda_function" "lab_start" {
   source_code_hash = data.archive_file.lab_start.output_base64sha256
   environment {
     variables = {
+      LAB_ENABLED       = tostring(var.exploit_lab_enabled)
       SUBMISSIONS_TABLE = aws_dynamodb_table.submissions.name
       DATA_BUCKET       = local.data_bucket
       CLUSTER_NAME      = aws_ecs_cluster.lab.name
@@ -179,4 +186,53 @@ resource "aws_lambda_function" "lab_start" {
       SECURITY_GROUP_ID = aws_security_group.lab_task.id
     }
   }
+}
+
+# --- lab-result Lambda, triggered when a lab task stops ---
+data "archive_file" "lab_result" {
+  type        = "zip"
+  source_dir  = "${path.module}/../../services/lab-result"
+  output_path = "${path.module}/build/lab-result.zip"
+}
+
+resource "aws_lambda_function" "lab_result" {
+  function_name    = "securecode-lab-result"
+  role             = data.aws_iam_role.lab.arn
+  runtime          = "nodejs22.x"
+  handler          = "index.handler"
+  timeout          = 10
+  filename         = data.archive_file.lab_result.output_path
+  source_code_hash = data.archive_file.lab_result.output_base64sha256
+  environment {
+    variables = {
+      SUBMISSIONS_TABLE = aws_dynamodb_table.submissions.name
+      DATA_BUCKET       = local.data_bucket
+    }
+  }
+}
+
+resource "aws_cloudwatch_event_rule" "lab_stopped" {
+  name        = "securecode-lab-stopped"
+  description = "A lab task in the securecode-lab cluster stopped"
+  event_pattern = jsonencode({
+    source        = ["aws.ecs"]
+    "detail-type" = ["ECS Task State Change"]
+    detail = {
+      clusterArn = [aws_ecs_cluster.lab.arn]
+      lastStatus = ["STOPPED"]
+    }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "lab_stopped" {
+  rule = aws_cloudwatch_event_rule.lab_stopped.name
+  arn  = aws_lambda_function.lab_result.arn
+}
+
+resource "aws_lambda_permission" "lab_result_events" {
+  statement_id  = "AllowEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.lab_result.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.lab_stopped.arn
 }
