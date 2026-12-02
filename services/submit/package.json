@@ -1,0 +1,13 @@
+{
+  "name": "securecode-submit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "build": "esbuild index.mjs --bundle --platform=node --format=esm --target=node22 --outfile=dist/index.mjs --external:@aws-sdk/*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

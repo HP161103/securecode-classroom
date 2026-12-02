@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Results · SecureCode Classroom</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <p id="status" class="message info" role="status">Loading your results…</p>
+    <div id="content" hidden>
+      <h1>Scan results</h1>
+      <p id="meta" class="meta"></p>
+      <div id="counts" class="counts"></div>
+
+      <h2>Findings</h2>
+      <div id="findings"></div>
+
+      <div id="fixed-section" hidden>
+        <h2>Fixed since your last attempt</h2>
+        <div id="fixed"></div>
+      </div>
+
+      <h2>Exploit Lab</h2>
+      <div id="lab" class="card"></div>
+
+      <div class="actions">
+        <a class="button" href="submit.html">Submit a fix</a>
+        <a class="button secondary" href="history.html">See my history</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      if (!SC.requireLogin()) return;
+      SC.renderNav("");
+      const { el } = SC;
+
+      const id = new URLSearchParams(location.search).get("id");
+      const statusBox = document.getElementById("status");
+      const content = document.getElementById("content");
+      const labBox = document.getElementById("lab");
+
+      const TYPE_NAMES = {
+        "sql-injection": "SQL injection",
+        "nosql-injection": "NoSQL injection",
+        "xss": "Cross-site scripting (XSS)",
+        "path-traversal": "Path traversal",
+        "insecure-random": "Weak randomness",
+        "sensitive-data-log": "Sensitive data in logs",
+        "hardcoded-ip": "Hardcoded IP address",
+        "insecure-function": "Insecure function",
+        "security-todo": "Security to-do left in code",
+        "weak-crypto": "Weak cryptography",
+        "hardcoded-secret": "Hardcoded secret",
+      };
+      const typeName = (t) => TYPE_NAMES[t] || String(t).replace(/-/g, " ");
+      const key = (f) => `${f.type}|${f.line}|${f.snippet}`;
+
+      let submission = null;
+      let labMessage = "";       // errors from clicking "Run exploit lab"
+      let pollTimer = null;
+      let pollStart = 0;
+
+      function showFatal(text) {
+        statusBox.className = "message error";
+        statusBox.textContent = text;
+        content.hidden = true;
+      }
+
+      function renderFinding(f, label) {
+        return el("article", { class: "card finding" },
+          el("div", { class: "finding-head" },
+            el("span", { class: "finding-type" }, typeName(f.type)),
+            label === "new" ? el("span", { class: "badge new" }, "New") : null,
+            label === "present" ? el("span", { class: "badge present" }, "Still present") : null,
+            label === "fixed" ? el("span", { class: "badge fixed" }, "Fixed") : null,
+            f.severity ? el("span", { class: "badge sev" }, `${f.severity} severity`) : null
+          ),
+          el("p", { class: "codeline" },
+            el("span", { class: "ln" }, `Line ${f.line}`),
+            el("code", {}, f.snippet || "")
+          ),
+          f.fix && label !== "fixed" ? el("p", { class: "fix" }, el("strong", {}, "How to fix: "), f.fix) : null
+        );
+      }
+
+      function renderResults(sub) {
+        const diff = sub.diff || { fixed: [], stillPresent: [], new: [] };
+        document.getElementById("meta").textContent =
+          `Assignment ${sub.assignmentId}, submitted ${SC.formatDate(sub.createdAt)}`;
+
+        document.getElementById("counts").replaceChildren(
+          el("span", { class: "count fixed" }, el("b", {}, String(diff.fixed.length)), " fixed"),
+          el("span", { class: "count present" }, el("b", {}, String(diff.stillPresent.length)), " still present"),
+          el("span", { class: "count new" }, el("b", {}, String(diff.new.length)), " new")
+        );
+
+        const newKeys = new Set(diff.new.map(key));
+        const findingsBox = document.getElementById("findings");
+        if (!sub.findings.length) {
+          findingsBox.replaceChildren(el("p", { class: "empty" }, "No problems found in this submission. Nice work."));
+        } else {
+          findingsBox.replaceChildren(
+            ...sub.findings.map((f) => renderFinding(f, newKeys.has(key(f)) ? "new" : "present"))
+          );
+        }
+
+        const fixedSection = document.getElementById("fixed-section");
+        fixedSection.hidden = diff.fixed.length === 0;
+        document.getElementById("fixed").replaceChildren(...diff.fixed.map((f) => renderFinding(f, "fixed")));
+      }
+
+      function renderLab(sub) {
+        const status = sub.labStatus || "NONE";
+        const running = status === "RUNNING" || status === "QUEUED";
+        const parts = [];
+
+        if (status === "NONE") {
+          parts.push(el("p", {}, "Run a real attack against your code to see whether the problems above can be exploited."));
+        } else if (running) {
+          parts.push(el("p", {}, "The exploit lab is running. This usually takes up to 2 minutes. You can leave this page and come back."));
+        } else if (status === "DONE") {
+          parts.push(el("p", {}, "The exploit lab finished."));
+          const s = sub.labSummary || {};
+          const stats = [["FAIL", "failed"], ["WARNING", "warning"], ["PASS", "passed"]]
+            .filter(([k]) => typeof s[k] === "number")
+            .map(([k, word]) => el("span", { class: `lab-stat ${k}` }, `${s[k]} ${word}`));
+          if (stats.length) parts.push(el("div", { class: "lab-summary" }, ...stats));
+          else parts.push(el("p", { class: "empty" }, "No summary was recorded for this run."));
+        } else if (status === "FAILED") {
+          parts.push(el("p", {}, "The exploit lab could not finish."));
+          if (sub.labError) parts.push(el("p", { class: "message error" }, sub.labError));
+        }
+
+        if (labMessage) parts.push(el("p", { class: "message error" }, labMessage));
+
+        parts.push(el("div", { class: "actions" },
+          el("button", { type: "button", id: "lab-button", disabled: running, onclick: startLab },
+            running ? "Running…" : (status === "NONE" ? "Run exploit lab" : "Run exploit lab again"))
+        ));
+        labBox.replaceChildren(...parts);
+      }
+
+      async function startLab() {
+        labMessage = "";
+        const button = document.getElementById("lab-button");
+        if (button) { button.disabled = true; button.textContent = "Starting…"; }
+
+        const { status, data } = await SC.request(`/submissions/${encodeURIComponent(id)}/exploit`, { method: "POST" });
+        if (status === 401) { SC.handleExpired(401); return; }
+        if (status === 200) {
+          submission.labStatus = data.labStatus || "RUNNING";
+          submission.labSummary = null;
+          submission.labError = null;
+          renderLab(submission);
+          startPolling();
+          return;
+        }
+        labMessage = status === 429
+          ? "The lab is busy right now. Try again in a minute."
+          : status === 503 ? (data.error || "The Exploit Lab is turned off right now.") : (data.error || "Could not start the exploit lab. Try again.");
+        renderLab(submission);
+      }
+
+      async function load() {
+        const { status, data } = await SC.request(`/submissions/${encodeURIComponent(id)}`);
+        if (SC.handleExpired(status)) return null;
+        if (status === 404) { showFatal("We could not find that submission."); return null; }
+        if (status !== 200) { showFatal(data.error || "Could not load your results. Try again."); return null; }
+        return data;
+      }
+
+      // Ask again every 3 seconds for the first 20, then every 5, for up to 5 minutes.
+      function startPolling() {
+        clearTimeout(pollTimer);
+        pollStart = Date.now();
+        schedule(3000);
+      }
+      function schedule(ms) { pollTimer = setTimeout(tick, ms); }
+
+      async function tick() {
+        if (document.hidden) { schedule(5000); return; }   // wait until the tab is visible
+        const fresh = await load();
+        if (!fresh) return;
+        submission = fresh;
+        renderLab(submission);
+        const finished = fresh.labStatus === "DONE" || fresh.labStatus === "FAILED";
+        if (finished) return;
+        const elapsed = Date.now() - pollStart;
+        if (elapsed > 5 * 60 * 1000) {
+          labMessage = "Still running. Check back in a few minutes.";
+          renderLab(submission);
+          return;
+        }
+        schedule(elapsed < 20000 ? 3000 : 5000);
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && submission && (submission.labStatus === "RUNNING" || submission.labStatus === "QUEUED") && pollTimer) {
+          clearTimeout(pollTimer);
+          tick();
+        }
+      });
+
+      (async function init() {
+        if (!id) { showFatal("No submission was chosen. Submit some code first."); return; }
+        submission = await load();
+        if (!submission) return;
+        statusBox.hidden = true;
+        content.hidden = false;
+        renderResults(submission);
+        renderLab(submission);
+        if (submission.labStatus === "RUNNING" || submission.labStatus === "QUEUED") startPolling();
+      })();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My history · SecureCode Classroom</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>My history</h1>
+    <p class="lead">Every time you submitted, newest first. Each row shows what changed since the attempt before it.</p>
+
+    <p id="status" class="message info" role="status">Loading your history…</p>
+    <div id="empty" class="card" hidden>
+      <p>You have not submitted anything yet.</p>
+      <div class="actions"><a class="button" href="submit.html">Submit your first code</a></div>
+    </div>
+    <div id="table-wrap" class="table-wrap" hidden>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Submitted</th>
+            <th scope="col">Assignment</th>
+            <th scope="col">Findings</th>
+            <th scope="col">Fixed</th>
+            <th scope="col">Still present</th>
+            <th scope="col">New</th>
+            <th scope="col">Exploit lab</th>
+            <th scope="col"><span class="sr-only">Open</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      if (!SC.requireLogin()) return;
+      SC.renderNav("history");
+      const { el } = SC;
+
+      const LAB = { NONE: "Not run", QUEUED: "Waiting", RUNNING: "Running", DONE: "Finished", FAILED: "Failed" };
+      const statusBox = document.getElementById("status");
+
+      (async function init() {
+        const { status, data } = await SC.request("/students/me/submissions");
+        if (SC.handleExpired(status)) return;
+        if (status !== 200) {
+          statusBox.className = "message error";
+          statusBox.textContent = data.error || "Could not load your history. Try again.";
+          return;
+        }
+        statusBox.hidden = true;
+
+        const list = data.submissions || [];
+        if (!list.length) { document.getElementById("empty").hidden = false; return; }
+
+        document.getElementById("rows").replaceChildren(
+          ...list.map((s) =>
+            el("tr", {},
+              el("td", {}, SC.formatDate(s.createdAt)),
+              el("td", {}, s.assignmentId),
+              el("td", {}, String(s.findingCount)),
+              el("td", {}, String(s.fixed)),
+              el("td", {}, String(s.stillPresent)),
+              el("td", {}, String(s.new)),
+              el("td", {}, LAB[s.labStatus] || s.labStatus),
+              el("td", {}, el("a", { href: "results.html?id=" + encodeURIComponent(s.submissionId) }, "View results"))
+            )
+          )
+        );
+        document.getElementById("table-wrap").hidden = false;
+      })();
+    })();
+  </script>
+</body>
+</html>
