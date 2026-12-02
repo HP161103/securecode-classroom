@@ -26,8 +26,8 @@ resource "aws_lambda_function" "submit" {
   role             = data.aws_iam_role.lab.arn
   runtime          = "nodejs22.x"
   handler          = "index.handler"
-  timeout          = 15    # scan + S3 save + two DynamoDB calls
-  memory_size      = 512   # the scanner's regex checks are CPU-bound
+  timeout          = 15  # scan + S3 save + two DynamoDB calls
+  memory_size      = 512 # the scanner's regex checks are CPU-bound
   filename         = data.archive_file.submit.output_path
   source_code_hash = data.archive_file.submit.output_base64sha256
 
